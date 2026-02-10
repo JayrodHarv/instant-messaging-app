@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Discordish</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      height: 100vh;
+      display: flex;
+    }
+
+    #sidebar {
+      width: 200px;
+      background: #2f3136;
+      color: white;
+      padding: 10px;
+    }
+
+    #sidebar div {
+      padding: 6px;
+      cursor: pointer;
+    }
+
+    #sidebar div:hover {
+      background: #40444b;
+    }
+
+    #chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #messages {
+      flex: 1;
+      padding: 10px;
+      overflow-y: auto;
+    }
+
+    #input {
+      border: none;
+      padding: 10px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="sidebar"></div>
+
+  <div id="chat">
+    <h3 id="channel-title"></h3>
+    <div id="messages"></div>
+    <input id="input" placeholder="Message..." />
+  </div>
+
+  <script type="module">
+    import { invoke } from "@tauri-apps/api/tauri";
+
+    let currentChannel = "general";
+
+    async function loadChannels() {
+      const channels = await invoke("get_channels");
+      const sidebar = document.getElementById("sidebar");
+      sidebar.innerHTML = "";
+
+      channels.forEach(name => {
+        const div = document.createElement("div");
+        div.textContent = "# " + name;
+        div.onclick = () => selectChannel(name);
+        sidebar.appendChild(div);
+      });
+    }
+
+    async function selectChannel(name) {
+      currentChannel = name;
+      document.getElementById("channel-title").textContent = "# " + name;
+
+      const messages = await invoke("get_messages", { channelName: name });
+      const container = document.getElementById("messages");
+      container.innerHTML = "";
+
+      messages.forEach(msg => {
+        const line = document.createElement("div");
+        line.innerHTML = `<b>${msg.author}</b>: ${msg.content}`;
+        container.appendChild(line);
+      });
+    }
+
+    document.getElementById("input").addEventListener("keydown", async e => {
+      if (e.key === "Enter" && e.target.value) {
+        await invoke("send_message", {
+          channelName: currentChannel,
+          content: e.target.value
+        });
+        e.target.value = "";
+        selectChannel(currentChannel);
+      }
+    });
+
+    loadChannels().then(() => selectChannel("general"));
+  </script>
+</body>
+</html>
